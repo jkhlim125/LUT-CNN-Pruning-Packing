@@ -39,7 +39,7 @@ The sweep varied the pruning sparsity and the pack ratio, the setting that contr
 
 ![Maximum accuracy against pin reduction](figures/fig2_pareto_max_acc_vs_pin_reduction.png)
 
-In the figure, runs with packing (green) keep more accuracy than runs with pruning alone (blue, pack ratio 0) over the range of pin reduction where both exist, about 45% to 90%. The figure labels a Spearman correlation of -0.964 between maximum accuracy and pin reduction. The per-run table behind the figure is not in this folder, so that number can be checked only against the figure and `analysis_code/l1_paper_figures.py`.
+In the figure, runs with packing (green) keep more accuracy than runs with pruning alone (blue, pack ratio 0) over the range of pin reduction where both exist, about 45% to 90%.
 
 ![Accuracy drop against pin reduction](figures/fig4_accuracy_drop_vs_pin_reduction.png)
 ![Best run per pack ratio](figures/fig5_best_per_pack_ratio.png)
