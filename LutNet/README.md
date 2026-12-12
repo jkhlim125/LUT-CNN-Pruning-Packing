@@ -1,85 +1,78 @@
-# LutNet: Hardware-Aware Pruning and FPGA Efficiency
+# LutNet: Pruning Fix and Hardware Trade-off on CIFAR-10
 
-Analysis and pruning-correctness work on a LUT-based neural-network training pipeline (CIFAR-10),
-where the goal is FPGA efficiency — reducing LUTs, slices, and input pins — without collapsing
-accuracy. On an FPGA, resource usage is **not** proportional to parameter count: LUT packing and
-input fan-in dominate, so pruning has to be measured in hardware terms, not just sparsity.
+Back to the [top-level README](../README.md). Portfolio page: https://jkhlim125.github.io/project-lut.html
 
-> Scope note — this folder emphasizes analysis and the pruning fix. It does not include the full
-> original collaborative LUT framework. Result files and figures are my own outputs.
+Analysis and a pruning-count fix for a LUT-based neural network trained on CIFAR-10. The network is built from FPGA lookup tables, so its hardware cost depends on how many inputs each table keeps (input pins) and how many FPGA slices the tables occupy after packing, not on the parameter count alone.
 
----
+The LUT framework was developed by Prof. Wei Zhang's group at HKUST and published as FPGN (Liang et al., 2026; [paper](https://arxiv.org/abs/2607.08427), [code](https://github.com/MasLiang/FPGN)). My UROP1100 work used this framework. This folder does not include it; it holds my analysis scripts, result files and figures.
 
-## 1. The bug: naive threshold pruning silently misses its target
+## 1. The pruning-count fix
 
-Global sensitivity pruning keeps weights whose score ≥ a quantile threshold. But many scores land
-**exactly on** the threshold (a "tie region"), and naive selection doesn't decide among them — so
-the actual prune count drifts off target.
+Global sensitivity pruning removes the weights whose sensitivity falls below a threshold taken from the requested sparsity. Several weights can have exactly the threshold value (a tie), and the original selection did not decide among them, so the number of pruned weights came out short of the request.
 
 ![Naive vs tie-aware pruning](figures/pruning_logic.png)
 
-Measured on one tensor (`results/threshold_check_summary.txt`):
+The fix selects the remaining weights from the tie group until the requested count is reached. `results/threshold_check_summary.txt` records one tensor:
 
-| | value |
+| Quantity | Value |
 |---|---|
-| tensor elements | 1,152 |
-| sparsity target | 0.60 |
-| threshold | 0.18 |
-| **target prune count** | **691** |
-| naive prune count | 682  (**−9**, 28 values tied at threshold) |
-| tie-aware prune count | **691  (error 0)** |
+| Tensor elements | 1,152 |
+| Sparsity target | 0.60 |
+| Threshold | 0.18 |
+| Target prune count | 691 |
+| Prune count before the fix | 682 (28 values tied at the threshold) |
+| Prune count after the fix | 691 |
 
-**Fix:** explicitly rank and select within the tie region to hit the exact target. This restores
-accurate sparsity control — which matters because packing/pin estimates downstream assume the
-target was met.
+This is one tensor. The scripts that produce the table are in `analysis_code/check_pruning_consistency.py`.
 
-## 2. The training behavior: pruning is a discrete structural shift
+## 2. Training phases
 
-![Training phase transition](figures/training_phase_transition.png)
+The training logs show four phases: warmup, pairing, pruning surgery and recovery. `analysis_code/parse_train_log.py` extracts the accuracy and loss per epoch and the phase events from the raw logs.
 
-Training is not smooth. Warmup is stable; the pruning step causes a sudden accuracy drop; a recovery
-phase lets the model adapt to the new structure. Treating pruning as a structural event (with a
-recovery budget) — rather than a smooth regularizer — is what keeps the runs stable.
+![Training phases](figures/training_phase_transition.png)
 
-## 3. The trade-off: the prepared frontier beats the naive baseline
+In the four logs summarised in `results/lutnet_summary_metrics.csv`, the best test accuracy over all epochs is 77.73% to 80.96% (best epoch 63 to 100), and the accuracy at the last epoch is 52.15% to 63.09%. The best accuracy is a maximum over epochs of the test-set evaluation, not the accuracy of the final pruned network.
 
-I swept sparsity × pack-ratio across 40+ runs and plotted accuracy against hardware reduction.
+## 3. Accuracy against estimated hardware saving
 
-![Pareto: max accuracy vs pin reduction](figures/fig2_pareto_max_acc_vs_pin_reduction.png)
+The sweep varied the pruning sparsity and the pack ratio, the setting that controls how many table pairs are packed. It has 40 logged runs, 38 of them with accuracy recorded, and one seed. Each run reports the accuracy and an estimated pin and slice reduction. The estimates come from the packing count in the training script, not from FPGA synthesis.
 
-- The pruning/pairing-**prepared** frontier (green) stays **above** the naive baseline (blue) at
-  every pin-reduction level — same hardware saving, more accuracy retained. Spearman ρ = **−0.96**
-  (p < 1e-4) for max accuracy vs pin reduction.
-- Aggressive configs reach **≈86% pin / ≈81% slice reduction**; the best run holds **80.96% accuracy
-  at 84% pin / 71% slice reduction** (`results/log_comparison_table.csv`).
+![Maximum accuracy against pin reduction](figures/fig2_pareto_max_acc_vs_pin_reduction.png)
 
-![Accuracy drop vs pin reduction](figures/fig4_accuracy_drop_vs_pin_reduction.png)
-![Best per pack ratio](figures/fig5_best_per_pack_ratio.png)
+In the figure, runs with packing (green) keep more accuracy than runs with pruning alone (blue, pack ratio 0) over the range of pin reduction where both exist, about 45% to 90%. The figure labels a Spearman correlation of -0.964 between maximum accuracy and pin reduction. The per-run table behind the figure is not in this folder, so that number can be checked only against the figure and `analysis_code/l1_paper_figures.py`.
+
+![Accuracy drop against pin reduction](figures/fig4_accuracy_drop_vs_pin_reduction.png)
+![Best run per pack ratio](figures/fig5_best_per_pack_ratio.png)
+
+`results/log_comparison_table.csv` lists four logs. Reductions are estimates; accuracies are the best epoch and the last epoch of each log.
+
+| Log | Pack ratio | Sparsity | Best accuracy | Last-epoch accuracy | Estimated pin reduction | Estimated slice reduction |
+|---|---|---|---|---|---|---|
+| log1x_l1 | 0.9 | 0.6 | 77.73% | 57.48% | 68.54% | 61.16% |
+| log1x_l2 | 0.8 | 0.8 | 78.27% | 52.15% | 74.22% | 55.89% |
+| log2x_l1 | 0.5 | 0.9 | 79.80% | 60.14% | 85.89% | 81.11% |
+| log2x_l2 | 0.5 | 0.9 | 80.96% | 63.09% | 84.16% | 70.71% |
 
 ## 4. Analysis code
 
 | Script | Purpose |
 |---|---|
-| `analysis_code/check_pruning_consistency.py` | Detects threshold ties; compares target vs naive vs tie-aware prune counts (the bug above). |
-| `analysis_code/compare_packratio_runs.py` | Compares runs across pack ratios; builds the trade-off tables. |
-| `analysis_code/parse_train_log.py` | Parses accuracy/loss/pruning events from raw training logs. |
-| `analysis_code/l1_paper_figures.py` | Generates the paper-style Pareto / trade-off figures. |
+| `analysis_code/check_pruning_consistency.py` | Detects threshold ties and compares the target, original and fixed prune counts. |
+| `analysis_code/compare_packratio_runs.py` | Compares runs across pack ratios and builds the comparison tables. |
+| `analysis_code/parse_train_log.py` | Parses accuracy, loss and pruning events from raw training logs. |
+| `analysis_code/l1_paper_figures.py` | Draws the Pareto and trade-off figures. |
 
-## 5. Results
+## 5. Result files
 
 | File | Contents |
 |---|---|
-| `results/threshold_check_summary.txt` | Tie statistics + prune-count errors (the bug fix). |
-| `results/log_comparison_table.csv` | Per-run accuracy vs slice / pin reduction across configs. |
-| `results/lutnet_summary_metrics.csv` | Best/final accuracy, sparsity flags per log. |
+| `results/threshold_check_summary.txt` | Tie statistics and prune-count errors for the fix. |
+| `results/log_comparison_table.csv` | Accuracy and estimated slice and pin reduction for four logs. |
+| `results/lutnet_summary_metrics.csv` | Best and final accuracy and phase flags for the same four logs. |
 
-## Key takeaways
+## Limits
 
-1. Naive global-threshold pruning fails when scores tie; exact sparsity needs explicit tie-breaking.
-2. Pruning is a discrete structural shift — budget a recovery phase.
-3. Hardware efficiency ≠ sparsity: measure pins and slices, and the prepared frontier dominates the baseline.
-
-## Future directions
-
-Structure-aware (block/channel) pruning · alternative backbones · extension to RadioML
-(see [`../RadioML-LUT`](../RadioML-LUT)) · true FPGA-synthesis validation of the packing estimates.
+- Pin and slice reductions are estimates from the pruned structure. No FPGA synthesis or board measurement was run.
+- One seed per setting, so small differences between settings may not be reproducible.
+- Best accuracy is taken over epochs on the test set, and it is higher than the last-epoch accuracy in every log above.
+- The fix is checked on one tensor.

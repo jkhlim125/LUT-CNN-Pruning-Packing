@@ -1,44 +1,41 @@
 # Constraint-Aware Neural Network Systems
 
-UROP 1100 research (HKUST, Advisor: Prof. Wei Zhang) on **hardware-efficient neural networks** —
-training and pruning networks so that FPGA cost (pruned fan-in, packable LUT structure) is part of
-the objective, not bolted on after. Three connected parts:
+**Portfolio page:** https://jkhlim125.github.io/project-lut.html
 
-| Folder | What it covers | Headline result |
+Code, results and figures from my UROP1100 project at HKUST (supervisor: Prof. Wei Zhang). The project asks whether FPGA lookup tables (LUTs) can replace multipliers in a neural network, and what shrinking the tables costs in accuracy. It has three parts: a CIFAR-10 pruning and packing study, a conventional CNN on RadioML radio signals, and the LUT workflow adapted to RadioML.
+
+## Credit
+
+The LUT framework was developed by Prof. Wei Zhang's group at HKUST and published as FPGN (Liang et al., 2026): [paper](https://arxiv.org/abs/2607.08427) and [code](https://github.com/MasLiang/FPGN). My UROP1100 work used this framework. This repository does not include the framework. It holds my analysis scripts, result files and figures, and some code is reorganised to show the parts I wrote.
+
+## What I did
+
+- Analysed the framework's training and pruning pipeline.
+- Found and fixed a pruning-count bug caused by tied sensitivity values at the pruning threshold.
+- Ran pruning and packing sweeps on CIFAR-10 and plotted accuracy against estimated hardware saving.
+- Adapted the workflow to RadioML 1-D signals and ran a pruning-first versus no-prune comparison.
+- Wrote the failure-analysis scripts for a conventional 1-D CNN on RadioML.
+
+## Parts
+
+| Folder | What it covers | Result |
 |---|---|---|
-| [**LutNet/**](LutNet) | Analysis + pruning-correctness fix for a LUT-CNN framework (CIFAR-10) | Fixed a tie-breaking pruning bug (682 → **691**, exact target); mapped the accuracy–hardware frontier (Spearman ρ = **−0.96**), up to **86% pin / 81% slice** reduction |
-| [**RadioML/**](RadioML) | Conventional 1-D CNN modulation classification + structured failure analysis | Baseline **60.36%**, two-branch V3 **61.90%**; diagnosed AM-SSB "sink" (**72%**) and WBFM → AM-DSB confusion (**63.6%**) |
-| [**RadioML-LUT/**](RadioML-LUT) | Porting the LUT hardware-aware workflow onto RadioML 1-D IQ | Ablation: pruning-first **40%** vs no-prune control **29%** under full hardening (**+11 pts**); ≈38% pin pruning |
+| [LutNet/](LutNet) | Pruning fix and accuracy against estimated hardware saving, CIFAR-10 | One tensor: 682 pruned instead of the 691 requested, 691 after the fix. Sweep: 40 logged runs, 38 with accuracy recorded, one seed. |
+| [RadioML/](RadioML) | Conventional 1-D CNN on RadioML and where it fails | Test accuracy 60.36% (baseline) and 61.90% (two-branch model). AM-SSB attracts other classes; WBFM is at 28.1%. |
+| [RadioML-LUT/](RadioML-LUT) | LUT workflow adapted to RadioML | Final test accuracy 40% for the pruning-first run and 29% for the no-prune control, one pair of runs. About 38% of LUT inputs pruned, an estimate. |
 
-The common question across all three:
+All pin and slice reductions in this repository are analytical estimates from the pruned network structure. No FPGA synthesis or board measurement was run.
 
-> How should model structure and feature representation be designed to improve **both** learning
-> behavior and hardware efficiency?
-
-`LutNet/` establishes the hardware-aware method and its trade-offs; `RadioML/` builds intuition for
-a new signal domain and where models fail; `RadioML-LUT/` brings the two together by running the
-hardware-aware workflow on that domain.
-
----
-
-## My contributions
-
-- Reverse-engineered and analyzed an existing LUT-CNN training/pruning pipeline.
-- Found and fixed a **sensitivity-pruning correctness bug** caused by threshold ties.
-- Ran a 40+ configuration sweep of the accuracy ↔ hardware trade-off and produced the analysis figures.
-- Ported the LUT operators and staged schedule to RadioML 1-D IQ, and ran the pruning-vs-no-prune ablation.
-- Built the failure-analysis tooling (class/SNR breakdowns, confusion, confidence-margin analysis).
-
-## Scope note
-
-This repository emphasizes analysis, adaptation, and experiment structure. It does **not** include
-the full original collaborative LUT framework; some code is reorganized to highlight my direct
-contributions. All result files and figures are my own experiment outputs.
-
-## Repository layout
+## Layout
 
 ```
 LutNet/        analysis_code/  figures/  results/            + README
 RadioML/       models/ data/ training/ analysis/ figures/ results/   + README
 RadioML-LUT/   figures/ results/                             + README
 ```
+
+## Limits
+
+- One seed per setting, so small differences between settings may not be reproducible.
+- The RadioML-LUT comparison is a single pair of runs and does not show that pruning helps in general.
+- Hardware cost is estimated, not synthesized.

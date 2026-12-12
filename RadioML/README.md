@@ -1,73 +1,64 @@
-# RadioML: CNN Modulation Classification & Failure Analysis
+# RadioML: CNN Modulation Classification and Failure Analysis
 
-Modulation classification on RadioML 2016.10a (11 classes, `[B, 2, 128]` IQ, −20 to +18 dB SNR)
-using 1-D CNNs. The emphasis is **structured failure analysis**, not chasing accuracy: overall
-numbers move little, but *where* and *why* the model fails is highly systematic — and that diagnosis
-is what motivates the LUT port in [`../RadioML-LUT`](../RadioML-LUT).
+Back to the [top-level README](../README.md). Portfolio page: https://jkhlim125.github.io/project-lut.html
 
-> Scope note — result files and figures are my own experiment outputs.
+Modulation classification on RadioML 2016.10a (11 classes, IQ samples of shape `[B, 2, 128]`, SNR from -20 to +18 dB) with 1-D convolutional networks. I trained three models and analysed where each one fails by class and by signal-to-noise ratio (SNR). The same task is used for the LUT network in [`RadioML-LUT/`](../RadioML-LUT).
 
----
+This folder holds my own scripts, result files and figures. Each model has one result file, so seed-to-seed variation was not measured.
 
-## 1. Models compared
+## 1. Models
 
 | Model | Input | Test accuracy |
 |---|---|---|
-| Baseline 1-D CNN | raw IQ | **60.36%** |
-| IF-feature CNN | + instantaneous frequency | 60.17% |
-| Two-branch V3 | IQ + IF, separate branches | **61.90%** (best) |
+| Baseline 1-D CNN | raw IQ | 60.36% |
+| IF-feature CNN | raw IQ plus instantaneous frequency (IF) | 60.17% |
+| Two-branch V3 | IQ and IF in separate branches | 61.90% |
 
-![Baseline class × SNR](figures/analysis_heatmaps.png)
+![Baseline accuracy by class and SNR](figures/analysis_heatmaps.png)
 
-Accuracy is strongly **SNR-bound**: near-chance below −6 dB, 95%+ above +6 dB. Adding features
-barely moves the overall number — the interesting result is the failure structure.
+Accuracy depends strongly on SNR. For the baseline, the mean over the 11 classes is 8.9% to 12.5% from -20 to -14 dB (chance is 9.1%), 51.3% at -6 dB, and between 89.8% and 91.1% from +6 to +18 dB (computed from `results/results_comparison.csv`).
 
-## 2. Structured failure modes (baseline)
+## 2. Failure analysis of the baseline
 
-The model does not fail randomly. From `results/summary_baseline.txt` and `results/results_comparison.csv`:
+The numbers below come from `results/summary_baseline.txt` and `results/results_comparison.csv`.
 
-- **Confidence separates right from wrong** — correct predictions avg confidence **0.83** vs
-  **0.42** for incorrect (margin 0.74 vs 0.23). Errors are uncertainty-driven, not confident-wrong.
-- **AM-SSB is a "sink"** — under noise, other classes collapse *into* AM-SSB: **4,222 sink
-  predictions vs 1,654 correct (≈72% sink rate)**, and sink rate rises to ~90% below −14 dB.
-- **WBFM is the hardest class** — **28.1%** overall (40.6% high-SNR, **3.67%** low-SNR), and it
-  leaks systematically into AM-DSB: **915 cases (63.6%)**.
+**Confidence:** correct predictions have a mean confidence of 0.83 and a mean top-1 minus top-2 margin of 0.74. Incorrect predictions have 0.42 and 0.23.
 
-![IF-feature heatmap](figures/analysis_heatmap_ifreq.png)
-![Two-branch V3 heatmap](figures/analysis_heatmap_branch_v3.png)
+**AM-SSB:** other classes are often predicted as AM-SSB. Of all AM-SSB predictions, 1,654 are correct and 4,222 are other classes (71.9%). The share of AM-SSB predictions that are wrong is 90.8% at -20 dB and 88.9% at -14 dB, and is 11.6% or lower from -4 dB up.
 
-The two-branch V3 lifts overall accuracy to 61.90% and most classes to 55–93%, but **WBFM stays
-stuck at 29.6%** (AM-DSB confusion 60.3%) — confirming this is a **representation** limit, not a
-capacity one. Raw IQ doesn't expose the frequency structure WBFM needs, and adding a branch only
-partly helps.
+**WBFM:** accuracy is 28.1% overall, 40.6% at 10 dB and above, and 3.67% at -10 dB and below. Of the WBFM samples that are misclassified, 915 (63.6%) are predicted as AM-DSB and 396 (27.5%) as AM-SSB.
 
-## 3. Why this matters for the LUT work
+![IF-feature accuracy by class and SNR](figures/analysis_heatmap_ifreq.png)
+![Two-branch V3 accuracy by class and SNR](figures/analysis_heatmap_branch_v3.png)
 
-These are the same fine amplitude/phase classes (AM-SSB, WBFM, high-order QAM) that collapse when
-the LUT-CNN in [`../RadioML-LUT`](../RadioML-LUT) is pushed to hard binary activations — so the
-failure analysis here directly explains the hardware bottleneck there.
+The IF-feature model scores 25.2% on WBFM and V3 scores 29.6%, so neither extra input fixes that class. V3 accuracies for the other ten classes are between 55.4% and 93.5% (`results/summary_branch_v3.txt`). In V3, 60.3% of the misclassified WBFM samples go to AM-DSB.
+
+The summary file `summary_baseline.txt` labels the WBFM errors "uncertainty-driven" in one place and "confident misclassification" in another, so I do not draw a conclusion about confidence from it.
+
+## 3. Relation to the LUT work
+
+In the LUT network of [`RadioML-LUT/`](../RadioML-LUT), AM-SSB accuracy falls to 5.8% and 68.3% of its samples are predicted as WBFM. AM-SSB and WBFM are the same two classes that stand out here. I have not tested why.
 
 ## 4. Code
 
 ```
-models/     baseline_cnn.py · ifreq.py · branch_v3.py
-data/       radio_dataloader*.py           (IQ / IF / branch variants)
-training/   train_cnn*.py                  (baseline / ifreq / branch_v3)
-analysis/   analyze_model_detailed.py · analyze_ifreq.py · analyze_branch_v3.py
-            analyze_confidence_and_failure.py   (the confidence/sink/WBFM diagnosis)
+models/     baseline_cnn.py, ifreq.py, branch_v3.py
+data/       radio_dataloader*.py           IQ, IF and two-branch variants
+training/   train_cnn*.py                  baseline, ifreq, branch_v3
+analysis/   analyze_model_detailed.py, analyze_ifreq.py, analyze_branch_v3.py
+            analyze_confidence_and_failure.py   confidence, AM-SSB and WBFM analysis
 ```
 
-## 5. Results
+## 5. Result files
 
 | File | Contents |
 |---|---|
-| `results/results_comparison.csv` | All per-class / per-SNR numbers, sink stats, confusion counts. |
-| `results/summary_baseline.txt` | Baseline confidence + WBFM + AM-SSB failure diagnosis. |
-| `results/summary_branch_v3.txt` | V3 class-wise accuracy and WBFM confusion breakdown. |
-| `results/summary_ifreq.txt` | IF-feature experiment summary. |
+| `results/results_comparison.csv` | Per-class and per-SNR accuracy, AM-SSB and WBFM statistics for the baseline. |
+| `results/summary_baseline.txt` | Baseline confidence, WBFM and AM-SSB analysis. |
+| `results/summary_branch_v3.txt` | V3 class accuracy and WBFM confusion. |
+| `results/summary_ifreq.txt` | IF-feature model summary. |
 
-## Key takeaways
+## Limits
 
-1. Overall accuracy hides the story — class- and SNR-level analysis is required.
-2. Failures are structured: AM-SSB sink, WBFM → AM-DSB, all uncertainty-driven.
-3. Raw IQ under-exposes frequency structure; architecture and representation both matter, and adding a feature is not a guaranteed win.
+- Each model has one result, so differences of about one point between models (60.36%, 60.17%, 61.90%) may not be reproducible.
+- The failure analysis describes these three models on this dataset only. I did not test why WBFM stays low.
