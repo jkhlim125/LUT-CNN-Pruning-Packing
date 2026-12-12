@@ -22,7 +22,7 @@ The LUT framework was developed by Prof. Wei Zhang's group at HKUST and publishe
 |---|---|---|
 | [LutNet/](LutNet) | Pruning fix and accuracy against estimated hardware saving, CIFAR-10 | One tensor: 682 pruned instead of the 691 requested, 691 after the fix. Sweep: 40 logged runs, 38 with accuracy recorded, one seed. |
 | [RadioML/](RadioML) | Conventional 1-D CNN on RadioML and where it fails | Test accuracy 60.36% (baseline) and 61.90% (two-branch model). AM-SSB attracts other classes; WBFM is at 28.1%. |
-| [RadioML-LUT/](RadioML-LUT) | LUT workflow adapted to RadioML | Final test accuracy 40% for the pruning-first run and 29% for the no-prune control, one pair of runs. About 38% of LUT inputs pruned, an estimate. |
+| [RadioML-LUT/](RadioML-LUT) | LUT workflow adapted to RadioML | Final test accuracy 40% for the pruning-first run and 29% for the no-prune control, one pair of runs. 36,916 of 96,768 LUT inputs (38%) pruned. |
 
 All pin and slice reductions in this repository are analytical estimates from the pruned network structure. No FPGA synthesis or board measurement was run.
 
