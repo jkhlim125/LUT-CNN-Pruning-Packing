@@ -31,7 +31,7 @@ The training logs show four phases: warmup, pairing, pruning surgery and recover
 
 ![Training phases](figures/training_phase_transition.png)
 
-In the four logs summarised in `results/lutnet_summary_metrics.csv`, the best test accuracy over all epochs is 77.73% to 80.96% (best epoch 63 to 100), and the accuracy at the last epoch is 52.15% to 63.09%. The best accuracy is a maximum over epochs of the test-set evaluation, not the accuracy of the final pruned network.
+Three of the four logs summarised in `results/lutnet_summary_metrics.csv` hold several runs back to back; the summary uses the last run in each file. In those runs the best test accuracy over all epochs is 77.06% to 79.66% (best epoch 39 to 77), and the accuracy at the last epoch is 51.30% to 59.74%. Every best epoch comes before pruning surgery at epoch 80, so the best accuracy belongs to the network before pruning, not to the final pruned network.
 
 ## 3. Accuracy against estimated hardware saving
 
@@ -44,14 +44,14 @@ In the figure, runs with packing (green) keep more accuracy than runs with pruni
 ![Accuracy drop against pin reduction](figures/fig4_accuracy_drop_vs_pin_reduction.png)
 ![Best run per pack ratio](figures/fig5_best_per_pack_ratio.png)
 
-`results/log_comparison_table.csv` lists four logs. Reductions are estimates; accuracies are the best epoch and the last epoch of each log.
+`results/log_comparison_table.csv` lists four further logs, separate from the sweep and trained for about 300 epochs, which is why their accuracies sit higher than the sweep's. Each row is the last run in its log file; the last run in log1x_l1 stops at epoch 290, so its last-epoch value is from epoch 289. Reductions are estimates; accuracies are the best epoch and the last epoch of that run.
 
 | Log | Pack ratio | Sparsity | Best accuracy | Last-epoch accuracy | Estimated pin reduction | Estimated slice reduction |
 |---|---|---|---|---|---|---|
-| log1x_l1 | 0.9 | 0.6 | 77.73% | 57.48% | 68.54% | 61.16% |
+| log1x_l1 | 0.9 | 0.6 | 77.06% | 56.39% | 68.54% | 61.16% |
 | log1x_l2 | 0.8 | 0.8 | 78.27% | 52.15% | 74.22% | 55.89% |
-| log2x_l1 | 0.5 | 0.9 | 79.80% | 60.14% | 85.89% | 81.11% |
-| log2x_l2 | 0.5 | 0.9 | 80.96% | 63.09% | 84.16% | 70.71% |
+| log2x_l1 | 0.5 | 0.9 | 78.11% | 59.74% | 85.89% | 81.11% |
+| log2x_l2 | 0.5 | 0.9 | 79.66% | 51.30% | 84.16% | 70.71% |
 
 ## 4. Analysis code
 

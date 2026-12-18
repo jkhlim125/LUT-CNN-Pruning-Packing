@@ -64,6 +64,14 @@ def parse_log(log_path):
                 epoch = int(m.group(1))
                 loss = float(m.group(2))
                 bib = m.group(3)
+                # A log can hold several runs back to back. When the epoch
+                # count starts again, keep only the newest run.
+                if current_epoch is not None and epoch < current_epoch:
+                    for d in (train_loss_by_epoch, bib_loss_by_epoch,
+                              test_acc_by_epoch, test_loss_by_epoch):
+                        d.clear()
+                    for k in event_hits:
+                        event_hits[k] = False
                 current_epoch = epoch
 
                 train_loss_by_epoch.setdefault(epoch, []).append(loss)

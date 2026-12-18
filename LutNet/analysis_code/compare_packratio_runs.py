@@ -38,7 +38,15 @@ def parse_one_log(log_path):
                 line,
             )
             if m:
-                current_epoch = int(m.group(1))
+                epoch = int(m.group(1))
+                # A log can hold several runs back to back. When the epoch
+                # count starts again, keep only the newest run, so accuracy
+                # and the pack ratio, sparsity and reductions come from the
+                # same run (the last one in the file).
+                if current_epoch is not None and epoch < current_epoch:
+                    test_acc_by_epoch = {}
+                    pruning_surgery_happened = False
+                current_epoch = epoch
                 continue
 
             m = re.search(
