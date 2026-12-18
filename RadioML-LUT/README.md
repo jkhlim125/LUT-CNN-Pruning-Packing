@@ -26,7 +26,7 @@ Two runs used the same hardening flow. The pruning-first run includes the pairin
 | Pruning-first (`pruning_pack_staged`) | 40% | Between 54% and 61% from epoch 6 to 169, then between 39% and 49% |
 | No-prune control (`staged_no_prune`) | 29% | Between 57% and 61% from epoch 6 to 169, then falls from 49% to between 26% and 31% by the last epochs |
 
-Both runs reach about 61% as their best epoch (epoch 29 for pruning-first, epoch 37 for the control), read from the logged curves, which are stored at whole-percent resolution. The curves separate after activation hardening starts. This is one pair of runs, one seed each, so it does not show that pruning helps in general. The logs store the same test-set evaluation under both validation and test, so the curves below are test-set curves.
+Both runs reach about 61% as their best epoch (epoch 29 for pruning-first, epoch 37 for the control), read from the logged curves, which are stored at whole-percent resolution. The curves separate after activation hardening starts. This is one pair of runs, one seed each, so it does not show that pruning helps in general. The logs label this metric as validation, but the parser copies it into both the validation and test arrays. The historical code version is unavailable, so which split the curves come from is unconfirmed; final test results were recorded separately.
 
 ![Pruning-first run](figures/epoch_compare_pruning_pack_staged.png)
 ![No-prune control](figures/epoch_compare_staged_no_prune.png)
