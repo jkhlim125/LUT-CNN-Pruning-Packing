@@ -1,4 +1,6 @@
-# Constraint-Aware Neural Network Systems
+# LUT-CNN Pruning and Packing
+
+Pruning and packing of LUT-based CNNs on CIFAR-10, extended to RadioML signal classification.
 
 **Portfolio page:** https://jkhlim125.github.io/project-lut.html
 
